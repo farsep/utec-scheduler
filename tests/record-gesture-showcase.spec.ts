@@ -8,7 +8,17 @@ test.describe('Polychrome Grafton Native Gesture Engine Audit', () => {
 
     await page.click('[data-testid="dag-zoom-fit"]');
     const fitBtnText = await page.locator('[data-testid="dag-zoom-reset"]').innerText();
-    expect(fitBtnText).toContain('72%');
+    expect(parseInt(fitBtnText, 10)).toBeLessThan(100);
+    const ciclo10Fits = await page.evaluate(() => {
+      const scroller = document.querySelector('#dag-scroll-container') as HTMLElement;
+      const cols = document.querySelectorAll('.dag-cycle-column');
+      const lastCol = cols[cols.length - 1] as HTMLElement;
+      if (!scroller || !lastCol) return false;
+      const sRect = scroller.getBoundingClientRect();
+      const lRect = lastCol.getBoundingClientRect();
+      return lRect.right <= sRect.right + 1;
+    });
+    expect(ciclo10Fits).toBe(true);
 
     await page.keyboard.press('Control+k');
     await page.waitForSelector('[data-testid="cmdk-input"]', { timeout: 6000 });

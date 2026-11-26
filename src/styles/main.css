@@ -2685,8 +2685,11 @@ input[type="range"]:hover::-moz-range-thumb {
 }
 
 .dag-stage-inner {
-  min-width: 2150px;
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
+  height: max-content;
+  padding: 6px 8px 10px 6px;
+  box-sizing: border-box;
   position: relative;
 }
 
@@ -2712,6 +2715,7 @@ input[type="range"]:hover::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .dag-cycle-header {
@@ -2759,10 +2763,11 @@ input[type="range"]:hover::-moz-range-thumb {
   flex-direction: column;
   justify-content: space-between;
   gap: 6px;
-  min-height: 102px;
+  min-height: 92px;
   text-align: left;
   cursor: pointer;
   box-shadow: none;
+  box-sizing: border-box;
   transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -2878,9 +2883,9 @@ input[type="range"]:hover::-moz-range-thumb {
 .dag-node-cr {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  font-weight: 500;
-  color: #787670;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #5A5852;
   background: transparent;
   padding: 0;
   border: none;
@@ -2892,6 +2897,8 @@ input[type="range"]:hover::-moz-range-thumb {
   font-weight: 600;
   color: #141416;
   line-height: 1.32;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .dag-node-bottom {

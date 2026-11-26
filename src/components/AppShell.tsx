@@ -441,6 +441,7 @@ export const AppShell: React.FC<AppShellProps> = ({ initialTab }) => {
           <CurricularDAGView
             scheduledCourseCodes={scheduledCourseCodes}
             offeredCourseCodes={offeredCourseCodes}
+            offeredCourses={scheduleCourses}
             onSelectCourseForSchedule={handleSelectCourseFromDAG}
           />
         </div>

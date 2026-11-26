@@ -1328,7 +1328,7 @@ export const UTEC_16_CAREERS: CareerCurriculum[] = [
     id: 'sistemas-informacion',
     rawKey: 'si',
     name: 'Sistemas de Información',
-    shortCode: 'SI',
+    shortCode: 'IS',
     facultyId: 'computacion',
     facultyName: 'Facultad de Computación',
     defaultSelectedCode: 'CS1042',
@@ -1339,7 +1339,7 @@ export const UTEC_16_CAREERS: CareerCurriculum[] = [
     id: 'ciberseguridad',
     rawKey: 'cib',
     name: 'Ciberseguridad',
-    shortCode: 'CB',
+    shortCode: 'CY',
     facultyId: 'computacion',
     facultyName: 'Facultad de Computación',
     defaultSelectedCode: 'CS1042',
@@ -1446,7 +1446,7 @@ export const UTEC_16_CAREERS: CareerCurriculum[] = [
     id: 'ingenieria-civil',
     rawKey: 'civ',
     name: 'Ingeniería Civil',
-    shortCode: 'CV',
+    shortCode: 'CI',
     facultyId: 'ingenieria',
     facultyName: 'Facultad de Ingeniería',
     defaultSelectedCode: 'CV2001',
@@ -1505,8 +1505,8 @@ for (const career of UTEC_16_CAREERS) {
 export function getCourseFullLabel(code: string, career?: CareerCurriculum): string {
   if (career) {
     const found = career.courses.find(c => c.code === code);
-    if (found) return `${found.code} · ${found.name}`;
+    if (found) return found.name;
   }
   const fallback = GLOBAL_CODE_NAME_MAP[code];
-  return fallback ? `${code} · ${fallback}` : code;
+  return fallback || code;
 }

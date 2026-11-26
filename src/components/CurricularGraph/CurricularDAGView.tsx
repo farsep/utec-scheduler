@@ -12,8 +12,24 @@ import { GitBranch, BookOpen, CheckCircle2, ArrowRight, ArrowLeft, ArrowUp, Chev
 interface CurricularDAGViewProps {
   scheduledCourseCodes?: Set<string>;
   offeredCourseCodes?: Set<string>;
+  offeredCourses?: { code: string; name: string }[];
   onSelectCourseForSchedule?: (courseCode: string) => void;
 }
+
+function normalizeCourseMatchName(name: string): string {
+  return (name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+const FIT_COLUMN_WIDTH = 172;
+const FIT_COLUMN_GAP = 12;
+const STAGE_PAD_LEFT = 6;
+const STAGE_PAD_RIGHT = 8;
+const FIT_NATURAL_STAGE_WIDTH = 10 * FIT_COLUMN_WIDTH + 9 * FIT_COLUMN_GAP + STAGE_PAD_LEFT + STAGE_PAD_RIGHT;
 
 interface SvgEdge {
   key: string;
@@ -63,7 +79,7 @@ function getDepartmentDotColor(code: string, name: string): string {
 
 export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
   scheduledCourseCodes = new Set(),
-  offeredCourseCodes = new Set(),
+  offeredCourses = [],
   onSelectCourseForSchedule,
 }) => {
   const [selectedFaculty, setSelectedFaculty] = useState<'ALL' | FacultyId>('ALL');
@@ -72,12 +88,26 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
   const [svgEdges, setSvgEdges] = useState<SvgEdge[]>([]);
   const [mobileInspectorExpanded, setMobileInspectorExpanded] = useState(false);
   const [dagZoom, setDagZoom] = useState<number>(1);
+  const [isFitMode, setIsFitMode] = useState<boolean>(false);
   const [stageDims, setStageDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [isPanning, setIsPanning] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Map real offered 2026-2 catalog courses by normalized name so Malla never relies on synthetic course codes
+  const catalogCourseByName = useMemo(() => {
+    const map = new Map<string, { code: string; name: string }>();
+    for (const c of offeredCourses) {
+      const key = normalizeCourseMatchName(c.name);
+      if (key && !map.has(key)) {
+        map.set(key, c);
+      }
+    }
+    return map;
+  }, [offeredCourses]);
   const panStateRef = useRef<{
     isDown: boolean;
     didDrag: boolean;
@@ -239,6 +269,18 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
     return activeCareer.totalCredits ?? activeCareer.courses.reduce((acc, c) => acc + c.credits, 0);
   }, [activeCareer]);
 
+  const calculateFitZoom = useCallback((naturalStageWidth = FIT_NATURAL_STAGE_WIDTH) => {
+    const scroller = scrollContainerRef.current;
+    if (!scroller || typeof window === 'undefined') return 0.72;
+    const cs = window.getComputedStyle(scroller);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    // Leave 6px breathing room so the scaled frame + ceiling buffer never clips Ciclo 10 or triggers horizontal scroll
+    const availableWidth = scroller.clientWidth - padX - 6;
+    if (availableWidth <= 0) return 0.72;
+    const rawZoom = availableWidth / Math.max(naturalStageWidth, 1);
+    return Number(Math.max(0.45, Math.min(1, Math.floor(rawZoom * 1000) / 1000)).toFixed(3));
+  }, []);
+
   // Recompute SVG Bezier connector coordinates whenever career, selected course, or stage size changes
   const computeEdges = useCallback(() => {
     const stageEl = stageRef.current;
@@ -246,7 +288,16 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
 
     const stageRect = stageEl.getBoundingClientRect();
     if (stageRect.width === 0) return;
-    setStageDims({ w: stageEl.offsetWidth, h: stageEl.offsetHeight });
+    const naturalW = Math.max(stageEl.offsetWidth, stageEl.scrollWidth);
+    const naturalH = Math.max(stageEl.offsetHeight, stageEl.scrollHeight);
+    setStageDims(prev => (prev.w === naturalW && prev.h === naturalH ? prev : { w: naturalW, h: naturalH }));
+
+    if (isFitMode) {
+      const targetZoom = calculateFitZoom(naturalW);
+      if (Math.abs(targetZoom - dagZoom) >= 0.002) {
+        setDagZoom(targetZoom);
+      }
+    }
 
     const scale = Math.max(dagZoom, 0.25);
     const nextEdges: SvgEdge[] = [];
@@ -393,15 +444,18 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
   const handleDagWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
+      setIsFitMode(false);
       const step = e.deltaY < 0 ? 0.08 : -0.08;
-      setDagZoom(z => Number(Math.max(0.55, Math.min(1.35, z + step)).toFixed(2)));
+      setDagZoom(z => Number(Math.max(0.45, Math.min(1.35, z + step)).toFixed(2)));
     }
   };
 
   const handleFitTenCycles = () => {
-    setDagZoom(0.72);
+    setIsFitMode(true);
+    const nextZoom = calculateFitZoom(FIT_NATURAL_STAGE_WIDTH);
+    setDagZoom(nextZoom);
     if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+      scrollContainerRef.current.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
     }
   };
 
@@ -410,10 +464,14 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
     const timer = setTimeout(computeEdges, 90);
 
     const stageEl = stageRef.current;
+    const gridEl = gridRef.current;
+    const scrollerEl = scrollContainerRef.current;
     let observer: ResizeObserver | null = null;
-    if (stageEl && typeof ResizeObserver !== 'undefined') {
+    if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => computeEdges());
-      observer.observe(stageEl);
+      if (stageEl) observer.observe(stageEl);
+      if (gridEl) observer.observe(gridEl);
+      if (scrollerEl) observer.observe(scrollerEl);
     }
     window.addEventListener('resize', computeEdges);
 
@@ -425,8 +483,11 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
     };
   }, [computeEdges]);
 
-  const isSelectedInSchedule = scheduledCourseCodes.has(activeCourse.code);
-  const isOfferedInCatalog = offeredCourseCodes.has(activeCourse.code);
+  const matchedActiveCatalogCourse = catalogCourseByName.get(normalizeCourseMatchName(activeCourse.name));
+  const isOfferedInCatalog = Boolean(matchedActiveCatalogCourse);
+  const isSelectedInSchedule = matchedActiveCatalogCourse
+    ? scheduledCourseCodes.has(matchedActiveCatalogCourse.code)
+    : false;
 
   return (
     <div className="curricular-dag-root">
@@ -529,15 +590,13 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
             aria-label="Inspector de asignatura seleccionada"
           >
             <div className="dag-inspector-main">
-              <span className="dag-inspector-code">{activeCourse.code}</span>
+              <span className="dag-inspector-code">CICLO {activeCourse.cycle}</span>
               <div className="dag-inspector-titles">
                 <h2 className="dag-inspector-name">{activeCourse.name}</h2>
                 <div className="dag-inspector-sub">
                   <span>{activeCareer.name}</span>
                   <span>·</span>
                   <span>10 Ciclos ({careerTotalCredits} cr)</span>
-                  <span>·</span>
-                  <span>Ciclo {activeCourse.cycle}</span>
                   <span>·</span>
                   <span>{activeCourse.credits} créditos</span>
                   {isSelectedInSchedule && (
@@ -585,22 +644,22 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
               </button>
 
               <div className="dag-inspector-actions flex items-center gap-2 flex-wrap">
-                {isOfferedInCatalog && (
+                {isOfferedInCatalog && matchedActiveCatalogCourse && (
                   <a
-                    href={`/cursos?curso=${activeCourse.code}`}
+                    href={`/cursos?curso=${encodeURIComponent(matchedActiveCatalogCourse.code)}`}
                     className="btn btn-secondary dag-add-schedule-btn"
                     style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
-                    title={`Ver secciones, horarios y oyentes de ${activeCourse.code} en Catálogo Ofertado`}
+                    title={`Ver secciones, horarios y oyentes de ${activeCourse.name} en Catálogo Ofertado`}
                   >
                     <BookOpen size={14} />
                     <span>Ver en Cursos</span>
                   </a>
                 )}
-                {isOfferedInCatalog && !isSelectedInSchedule && onSelectCourseForSchedule && (
+                {isOfferedInCatalog && matchedActiveCatalogCourse && !isSelectedInSchedule && onSelectCourseForSchedule && (
                   <button
                     type="button"
                     className="btn btn-primary dag-add-schedule-btn"
-                    onClick={() => onSelectCourseForSchedule(activeCourse.code)}
+                    onClick={() => onSelectCourseForSchedule(matchedActiveCatalogCourse.code)}
                   >
                     <Plus size={14} />
                     <span>Añadir a Horario</span>
@@ -673,7 +732,10 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                 <button
                   type="button"
                   data-testid="dag-zoom-out"
-                  onClick={() => setDagZoom(z => Number(Math.max(0.55, z - 0.1).toFixed(2)))}
+                  onClick={() => {
+                    setIsFitMode(false);
+                    setDagZoom(z => Number(Math.max(0.45, z - 0.1).toFixed(2)));
+                  }}
                   className="dag-zoom-btn"
                   aria-label="Alejar grafo curricular"
                 >
@@ -682,7 +744,10 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                 <button
                   type="button"
                   data-testid="dag-zoom-reset"
-                  onClick={() => setDagZoom(1)}
+                  onClick={() => {
+                    setIsFitMode(false);
+                    setDagZoom(1);
+                  }}
                   className="dag-zoom-btn dag-zoom-btn--reset"
                   title="Restablecer zoom al 100%"
                 >
@@ -691,7 +756,10 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                 <button
                   type="button"
                   data-testid="dag-zoom-in"
-                  onClick={() => setDagZoom(z => Number(Math.min(1.35, z + 0.1).toFixed(2)))}
+                  onClick={() => {
+                    setIsFitMode(false);
+                    setDagZoom(z => Number(Math.min(1.35, z + 0.1).toFixed(2)));
+                  }}
                   className="dag-zoom-btn"
                   aria-label="Acercar grafo curricular"
                 >
@@ -701,9 +769,7 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                   type="button"
                   data-testid="dag-zoom-fit"
                   onClick={handleFitTenCycles}
-                  className={`dag-zoom-btn dag-zoom-btn--fit ${
-                    Math.abs(dagZoom - 0.72) < 0.02 ? 'is-active' : ''
-                  }`}
+                  className={`dag-zoom-btn dag-zoom-btn--fit ${isFitMode ? 'is-active' : ''}`}
                 >
                   <Maximize2 size={12} />
                   <span>Ajustar 10 Ciclos</span>
@@ -733,8 +799,9 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                 style={
                   dagZoom !== 1 && stageDims.w > 0
                     ? {
-                        width: `${Math.ceil(stageDims.w * dagZoom)}px`,
-                        height: `${Math.ceil(stageDims.h * dagZoom)}px`,
+                        width: `${Math.ceil(stageDims.w * dagZoom) + 4}px`,
+                        height: `${Math.ceil(stageDims.h * dagZoom) + 4}px`,
+                        margin: isFitMode ? '0 auto' : undefined,
                         overflow: 'hidden',
                       }
                     : undefined
@@ -746,7 +813,8 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                   style={{
                     transform: dagZoom !== 1 ? `scale(${dagZoom})` : undefined,
                     transformOrigin: 'top left',
-                    minWidth: Math.abs(dagZoom - 0.72) < 0.02 ? '1780px' : undefined,
+                    width: 'max-content',
+                    minWidth: isFitMode || dagZoom < 1 ? 'max-content' : '100%',
                   }}
                 >
                 {/* SVG Bezier Connectors Layer (z-index: 0, behind 100% opaque .dag-node cards) */}
@@ -793,10 +861,11 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
 
                 {/* 10 Cycle Columns */}
                 <div
+                  ref={gridRef}
                   className="dag-columns-grid"
                   style={
-                    Math.abs(dagZoom - 0.72) < 0.02
-                      ? { gridTemplateColumns: 'repeat(10, minmax(168px, 1fr))', gap: '12px' }
+                    isFitMode
+                      ? { gridTemplateColumns: `repeat(10, ${FIT_COLUMN_WIDTH}px)`, gap: `${FIT_COLUMN_GAP}px` }
                       : undefined
                   }
                 >
@@ -828,7 +897,10 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                           const isUnlock = isDirectUnlock || isTransitiveUnlock;
 
                           const isRelated = isSelected || isPrereq || isUnlock;
-                          const isInSchedule = scheduledCourseCodes.has(node.code);
+                          const matchedNodeCatalog = catalogCourseByName.get(normalizeCourseMatchName(node.name));
+                          const isInSchedule = matchedNodeCatalog
+                            ? scheduledCourseCodes.has(matchedNodeCatalog.code)
+                            : false;
                           const deptColor = getDepartmentDotColor(node.code, node.name);
 
                           let stateClass = 'is-ghosted dag-node--ghost';
@@ -880,14 +952,13 @@ export const CurricularDAGView: React.FC<CurricularDAGViewProps> = ({
                               className={`dag-node dag-node-card ${stateClass}`}
                               onClick={() => setSelectedCourseCode(node.code)}
                             >
-                              {/* Top Row: 8px Department Dot + Bold Code (Left) & Quiet Credits (Right) */}
+                              {/* Top Row: 8px Area Color Dot (Left) & Credits (Right) */}
                               <div className="dag-node-top">
                                 <span className="dag-node-top-left">
                                   <span
                                     className="dag-dept-dot"
                                     style={{ backgroundColor: deptColor }}
                                   />
-                                  <span className="dag-node-code">{node.code}</span>
                                 </span>
                                 <span className="dag-node-cr">{node.credits} cr</span>
                               </div>

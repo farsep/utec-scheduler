@@ -216,13 +216,15 @@ test.describe('MatricuLAB — Autonomous Self-Healing Visual, Responsive & Funct
     // 4. Verify SUPREME CURRICULAR GRAPH UX REMEDIATION (FIXES 1, 2, 3, 4) on Ciencia de la Computación
     await page.locator('.dag-career-btn', { hasText: 'Ciencia de la Computación' }).first().click();
     await page.locator('#dag-node-CS1042').click();
-    await expect(page.locator('.dag-inspector-code')).toHaveText('CS1042');
+    await expect(page.locator('.dag-inspector-code')).toHaveText('CICLO 2');
+    await expect(page.locator('.dag-inspector-name')).toHaveText('Matemáticas Discretas II');
+    await expect(page.locator('.dag-node-code')).toHaveCount(0);
 
     // FIX 1: Hovering intermediate cards (CS2014, CS2013) MUST NOT hijack the active course or change the Inspector
     await page.locator('#dag-node-CS2014').hover();
-    await expect(page.locator('.dag-inspector-code')).toHaveText('CS1042');
+    await expect(page.locator('.dag-inspector-name')).toHaveText('Matemáticas Discretas II');
     await page.locator('#dag-node-CS2013').hover();
-    await expect(page.locator('.dag-inspector-code')).toHaveText('CS1042');
+    await expect(page.locator('.dag-inspector-name')).toHaveText('Matemáticas Discretas II');
 
     // FIX 2: Switching between 2-row unlock pills (CS1042) and 1-row unlock pills (CS2014) produces 0px vertical layout jump (CLS = 0)
     const layoutWithCS1042 = await page.evaluate(() => {
@@ -234,7 +236,7 @@ test.describe('MatricuLAB — Autonomous Self-Healing Visual, Responsive & Funct
       };
     });
     await page.locator('#dag-node-CS2014').click();
-    await expect(page.locator('.dag-inspector-code')).toHaveText('CS2014');
+    await expect(page.locator('.dag-inspector-code')).toHaveText('CICLO 5');
     const layoutWithCS2014 = await page.evaluate(() => {
       const canvas = document.querySelector('.dag-canvas-card') as HTMLElement;
       const inspector = document.querySelector('.dag-inspector-card') as HTMLElement;
