@@ -59,7 +59,7 @@ export const PREFIX_COLORS: Record<string, string> = {
   MA: '#7c3aed', // Matemáticas - Rich Purple
   HH: '#db2777', // Humanidades - Hot Pink
   GH: '#e11d48', // Gestión y Humanidades - Deep Rose
-  PI: '#d97706', // Proyectos de Ingeniería - Golden Amber
+  PI: '#d97706', // Proyectos Interdisciplinarios - Golden Amber
   IN: '#059669', // Ingeniería Industrial - Emerald Green
   ME: '#dc2626', // Mecatrónica / Mecánica - Crimson Red
   AM: '#65a30d', // Ambiental - Vivid Lime

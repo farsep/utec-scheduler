@@ -13,10 +13,11 @@ export const DEPARTMENT_CONFIG: Record<string, { label: string; color: string }>
   CS: { label: 'Ciencia de la Computación', color: '#3b82f6' },
   CC: { label: 'Ciencias', color: '#6366f1' },
   DS: { label: 'Ciencia de Datos', color: '#8b5cf6' },
-  PI: { label: 'Ingeniería Industrial', color: '#f59e0b' },
+  IN: { label: 'Ingeniería Industrial', color: '#059669' },
   ME: { label: 'Mecatrónica / Mecánica', color: '#06b6d4' },
   BI: { label: 'Bioingeniería', color: '#10b981' },
   HH: { label: 'Humanidades y Artes', color: '#ec4899' },
+  PI: { label: 'Proyectos Interdisciplinarios', color: '#f59e0b' },
   MA: { label: 'Matemáticas', color: '#3b82f6' },
   QU: { label: 'Química', color: '#14b8a6' },
   FIS: { label: 'Física', color: '#8b5cf6' },
@@ -24,7 +25,7 @@ export const DEPARTMENT_CONFIG: Record<string, { label: string; color: string }>
   ET: { label: 'Ing. Electrónica', color: '#eab308' },
   AD: { label: 'Administración y Negocios', color: '#f97316' },
   EN: { label: 'Ing. de la Energía', color: '#ef4444' },
-  OTRO: { label: 'Interdisciplinario', color: '#64748b' }
+  OTRO: { label: 'Otras Áreas', color: '#64748b' }
 };
 
 /**
